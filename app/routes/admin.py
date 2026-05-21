@@ -11,6 +11,7 @@ from services.reporte_service import ReporteService
 from services.dashboard_service import DashboardService
 from models.categoria_repository import CategoriaRepository
 from models.usuario_repository import UsuarioRepository
+from database.connection import conexion
 
 admin_bp = Blueprint('admin', __name__)
 
@@ -228,44 +229,6 @@ def inventario_salida():
 
 # ==================== REPORTES ====================
 
-@admin_bp.route('/reportes')
-@login_required
-def reportes():
-    """Panel de reportes y estadísticas"""
-    if current_user.rol.lower() != 'admin':
-        flash('Acceso denegado', 'danger')
-        return redirect(url_for('cashier.dashboard'))
-    
-    # Obtener reportes
-    total_dinero, total_transacciones = ReporteService.total_ventas_hoy()
-    unidades_vendidas = ReporteService.unidades_vendidas_hoy()
-    ventas_por_hora = ReporteService.ventas_por_hora()
-    top_producto, top_categoria, top_unidades = ReporteService.producto_mas_vendido_semana()
-    low_producto, low_categoria, low_unidades = ReporteService.producto_menos_vendido_semana()
-    pagos_hoy = ReporteService.total_por_metodo_pago_hoy()
-    promedio_venta = ReporteService.promedio_venta_hoy()
-    hora_pico = ReporteService.hora_pico_hoy()
-    metodo_preferido = ReporteService.metodo_pago_preferido_hoy()
-    
-    return render_template('admin/reportes.html',
-                         total_dinero=total_dinero,
-                         total_transacciones=total_transacciones,
-                         unidades_vendidas=unidades_vendidas,
-                         ventas_por_hora=ventas_por_hora,
-                         top_producto=top_producto,
-                         top_categoria=top_categoria,
-                         top_unidades=top_unidades,
-                         low_producto=low_producto,
-                         low_categoria=low_categoria,
-                         low_unidades=low_unidades,
-                         pagos_hoy=pagos_hoy,
-                         promedio_venta=promedio_venta,
-                         hora_pico=hora_pico,
-                         metodo_preferido=metodo_preferido,
-                         apertura='08:00',
-                         cierre='20:00',
-                         on_duty={'nombre': current_user.nombre, 'rol': current_user.rol, 'horario': '08:00 - 20:00'})
-
 
 # ==================== GESTIÓN DE GASTOS ====================
 
@@ -301,3 +264,16 @@ def gastos():
     gastos_lista = GastoService.listar_gastos()
     
     return render_template('admin/gastos.html', resumen=resumen, gastos=gastos_lista)
+
+@admin_bp.route('/reportes')
+@login_required
+def reportes(): 
+    query = """
+            
+            SELECT U.nombre, V.metodo_pago, DE.subtotal,P.nombre FROM VENTA V
+            INNER JOIN DETALLE_VENTA DE ON DE.id_venta = V.id_venta 
+            INNER JOIN PRODUCTO P ON P.id_producto = DE.id_producto
+            INNER JOIN USUARIO U ON  U.id_usuario = V.id_usuario"""
+    resultado = conexion(query=query, params=None)
+    print(resultado)
+    return render_template('admin/reportes.html', ventas = resultado)
